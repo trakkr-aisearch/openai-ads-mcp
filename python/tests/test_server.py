@@ -329,6 +329,30 @@ class TestInsights:
         mock_client.get.assert_not_called()
 
     @pytest.mark.asyncio
+    async def test_insights_array_query_encoding(self):
+        fields = ["product.item_id", "product.carousel_product_card_impressions", "product.carousel_product_card_clicks"]
+        period = json.dumps({"type": "date_range", "since": "2026-11-20", "until": "2026-11-20", "timezone": "UTC"})
+        seen = []
+
+        def capture(request: httpx.Request) -> httpx.Response:
+            seen.extend(request.url.params.multi_items())
+            return httpx.Response(200, json={"data": [], "has_more": False})
+
+        client = OpenAIAdsClient("test", base_url="https://ads.test/v1")
+        await client._client.aclose()
+        client._client = httpx.AsyncClient(transport=httpx.MockTransport(capture), base_url="https://ads.test/v1")
+        try:
+            await client.get("/campaigns/camp_1/insights", params={
+                "fields": fields, "segments": ["product"], "time_ranges": [period], "limit": 20,
+            })
+        finally:
+            await client.close()
+        assert seen == [
+            *(("fields[]", field) for field in fields),
+            ("segments[]", "product"), ("time_ranges[]", period), ("limit", "20"),
+        ]
+
+    @pytest.mark.asyncio
     async def test_get_insights_requires_entity_id(self, mock_client):
         from openai_ads_mcp.tools_insights import get_insights
 

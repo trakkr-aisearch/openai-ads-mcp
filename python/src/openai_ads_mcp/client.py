@@ -64,7 +64,11 @@ class OpenAIAdsClient:
         await self._conversions_client.aclose()
 
     async def get(self, path: str, params: dict | None = None) -> dict:
-        return await self._request(self._client, "GET", path, params=params)
+        query_params = {
+            f"{key}[]" if isinstance(value, list) else key: value
+            for key, value in (params or {}).items()
+        }
+        return await self._request(self._client, "GET", path, params=query_params)
 
     async def post(self, path: str, json: dict | None = None, idempotency_key: str | None = None) -> dict:
         return await self._request(self._client, "POST", path, json=json, idempotency_key=idempotency_key)

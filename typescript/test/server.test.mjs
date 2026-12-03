@@ -1108,6 +1108,24 @@ test("error mapping returns soft failures and raises hard failures", () => {
   }
 });
 
+test("Insights requests encode array fields with brackets and keep scalar keys", async () => {
+  const fields = ["product.item_id", "product.carousel_product_card_impressions", "product.carousel_product_card_clicks"];
+  const range = JSON.stringify({ type: "date_range", since: "2026-11-20", until: "2026-11-20", timezone: "UTC" });
+  let requested;
+  globalThis.fetch = async (url) => {
+    requested = new URL(url).searchParams;
+    return Response.json({ data: [], has_more: false });
+  };
+  const client = new OpenAIAdsClient("test", "https://ads.test/v1");
+  await client.get("/campaigns/camp_1/insights", {
+    fields, segments: ["product"], time_ranges: [range], limit: 20,
+  });
+  assert.deepEqual([...requested.entries()], [
+    ...fields.map(field => ["fields[]", field]),
+    ["segments[]", "product"], ["time_ranges[]", range], ["limit", "20"],
+  ]);
+});
+
 test("client maps 401 to a friendly API key error", async () => {
   globalThis.fetch = async (url) => {
     assert.equal(String(url), "https://ads.test/v1/ad_account");
